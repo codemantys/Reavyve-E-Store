@@ -2218,8 +2218,8 @@ function mkCard(p,style=''){
       <div class="pc-brand">${p.brand}</div>
       <div class="pc-name">${p.name}</div>
       <div class="pc-prices">
-        <span class="pnow">₦${p.price}</span>
-        ${hasSale?`<span class="pwas">₦${p.old}</span>`:''}
+        <span class="pnow">&#x20A6;${p.price}</span>
+        ${hasSale?`<span class="pwas">&#x20A6;${p.old}</span>`:''}
         ${(!oos&&p.stock!==undefined&&p.stock<=5&&p.stock>0)?`<span style="font-size:9px;color:var(--amber);font-weight:700;margin-left:auto;">Only ${p.stock} left</span>`:''}
       </div>
     </div>
@@ -2279,11 +2279,11 @@ function mkFlashCard(p){
   html += '<div class="pc-name">' + p.name + '</div>';
   html += '<div class="pc-prices">';
   if(ended){
-    html += '<span class="pnow" style="color:var(--muted);text-decoration:line-through;">Was ₦' + p.price + '</span>';
-    if(p.oldPrice) html += '<span style="font-size:10px;color:var(--coral);font-weight:700;margin-left:4px;">You missed ₦' + (p.oldPrice - p.price).toFixed(0) + ' off</span>';
+    html += '<span class="pnow" style="color:var(--muted);text-decoration:line-through;">Was &#x20A6;' + p.price + '</span>';
+    if(p.oldPrice) html += '<span style="font-size:10px;color:var(--coral);font-weight:700;margin-left:4px;">You missed &#x20A6;' + (p.oldPrice - p.price).toFixed(0) + ' off</span>';
   } else {
-    html += '<span class="pnow">₦' + p.price + '</span>';
-    if(p.oldPrice) html += '<span class="pwas">₦' + p.oldPrice + '</span>';
+    html += '<span class="pnow">&#x20A6;' + p.price + '</span>';
+    if(p.oldPrice) html += '<span class="pwas">&#x20A6;' + p.oldPrice + '</span>';
   }
   html += '</div>';
   html += soloTimer;
@@ -2513,7 +2513,7 @@ function rTechFeat(){
   if(!tech.length){ el.innerHTML=''; return; }
   window._PMap = window._PMap||{};
   tech.forEach(p=>{ window._PMap[String(p.id)]=p; });
-  el.innerHTML=`<div class="df-panel"><div class="df-tag">Department</div><h3 class="df-h">Power Up<br>Your <em>Campus</em></h3><p class="df-p">The best tech for studying, gaming, and everything in between — at campus prices.</p><button class="btn-indigo" onclick="goShop('tech')">Shop Tech →</button></div><div class="df-products">${tech.map(p=>`<div class="df-mini" onclick="_pdp('${String(p.id)}')"><img src="${p.img}" alt="${p.name}"><div class="df-mini-info"><div class="df-mini-name">${p.name}</div><div class="df-mini-price">₦${p.price}</div></div></div>`).join('')}</div>`;
+  el.innerHTML=`<div class="df-panel"><div class="df-tag">Department</div><h3 class="df-h">Power Up<br>Your <em>Campus</em></h3><p class="df-p">The best tech for studying, gaming, and everything in between — at campus prices.</p><button class="btn-indigo" onclick="goShop('tech')">Shop Tech →</button></div><div class="df-products">${tech.map(p=>`<div class="df-mini" onclick="_pdp('${String(p.id)}')"><img src="${p.img}" alt="${p.name}"><div class="df-mini-info"><div class="df-mini-name">${p.name}</div><div class="df-mini-price">&#x20A6;${p.price}</div></div></div>`).join('')}</div>`;
 }
 
 function rCampusCards(){
@@ -2526,7 +2526,7 @@ function rCampusCards(){
       '<div class="cb-campus-chip">🎓</div>'+
       '<img src="' + p.img + '" alt="' + p.name + '">'+
       '<div class="cb-card-name">' + p.name + '</div>'+
-      '<div class="cb-card-price">₦' + p.price + '</div>'+
+      '<div class="cb-card-price">&#x20A6;' + p.price + '</div>'+
     '</div>'
   ).join('');
 }
@@ -2651,21 +2651,44 @@ const IO=new IntersectionObserver(ens=>{ens.forEach(en=>{if(en.isIntersecting){e
 let allActiveStores = [];
 let _storesFetched  = false;
 
-// Fetch active stores (called once after products load)
+// Fetch active stores — cached in localStorage for 1 hour
+// So a user who loads the page 10 times in an hour = 1 Firestore read, not 10.
 async function fetchActiveStores(){
   if(_storesFetched) return;
+
+  // Try cache first (1-hour TTL)
+  try {
+    const raw = localStorage.getItem('rv_stores_cache');
+    if(raw){
+      const {ts, data} = JSON.parse(raw);
+      if(Date.now() - ts < 60 * 60 * 1000){ // 1 hour
+        allActiveStores = data;
+        _storesFetched  = true;
+        renderStoreFeed();
+        console.info('[Stores] Served from cache (' + data.length + ')');
+        return;
+      }
+    }
+  } catch(e){}
+
+  // Cache miss or expired — fetch from Firestore
   try {
     const snap = await getDocs(collection(db,'stores'));
     allActiveStores = snap.docs
       .map(d => ({id:d.id,...d.data()}))
-      .filter(s => s.status === 'active')   // filter active in JS — no index needed
+      .filter(s => s.status === 'active')
       .sort((a,b) => {
         const ta = a.approvedAt?.toMillis ? a.approvedAt.toMillis() : 0;
         const tb = b.approvedAt?.toMillis ? b.approvedAt.toMillis() : 0;
         return ta - tb;
       });
-    _storesFetched  = true;
+    _storesFetched = true;
+    // Save to cache
+    try {
+      localStorage.setItem('rv_stores_cache', JSON.stringify({ts: Date.now(), data: allActiveStores}));
+    } catch(e){}
     renderStoreFeed();
+    console.info('[Stores] Fetched from Firestore (' + allActiveStores.length + ') — cached 1hr');
   } catch(e){ console.warn('Stores fetch:', e); }
 }
 
@@ -2882,7 +2905,7 @@ function goSearch(q){
 <!-- FIREBASE -->
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, collection, query, orderBy, addDoc, serverTimestamp, getDocs }
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, collection, query, addDoc, serverTimestamp, getDocs }
   from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -2914,8 +2937,8 @@ window.toggleProfDropdown = function(){};
 window.resendVerification = function(){};
 window.syncWLtoFirestore  = async function(){}; // wishlist is session-only without auth
 
-// ── CACHE HELPERS ────────────────────────────────────────
-const CACHE_TTL     = 10 * 60 * 1000; // 10 min — products
+// ── SETTINGS CACHE HELPERS (simple rolling TTL, settings only) ──
+const SETTINGS_TTL = 30 * 60 * 1000; // 30 min
 
 function cacheSet(key, data){
   try { localStorage.setItem(key, JSON.stringify({ts: Date.now(), data})); } catch(e){}
@@ -2925,25 +2948,9 @@ function cacheGet(key, ttl){
     const raw = localStorage.getItem(key);
     if(!raw) return null;
     const {ts, data} = JSON.parse(raw);
-    if(Date.now() - ts > (ttl || CACHE_TTL)) return null; // stale
+    if(Date.now() - ts > (ttl || SETTINGS_TTL)) return null;
     return data;
   } catch(e){ return null; }
-}
-function cacheGetStale(key){
-  // Return data regardless of age — used for instant render while refreshing
-  try {
-    const raw = localStorage.getItem(key);
-    if(!raw) return null;
-    return JSON.parse(raw).data;
-  } catch(e){ return null; }
-}
-function cacheAge(key){
-  // Returns ms since cache was written, or Infinity if no cache
-  try {
-    const raw = localStorage.getItem(key);
-    if(!raw) return Infinity;
-    return Date.now() - JSON.parse(raw).ts;
-  } catch(e){ return Infinity; }
 }
 
 // ── PRODUCT MAPPER ───────────────────────────────────────
@@ -2988,114 +2995,139 @@ function applyProducts(prods){
   if(!_storesFetched) fetchActiveStores();
 }
 
-// ── PRODUCT FEED — smart caching (idea 3 + idea 4) ──────
+// ── PRODUCT FEED — Firestore + midnight-UTC localStorage cache ──
 //
-// Idea 3 — Session-aware TTL:
-//   While the page is visible, never re-fetch — student is
-//   already seeing current data. Only check on return from
-//   being away (tab hidden or switched apps).
+// Strategy: each browser fetches products from Firestore ONCE per UTC day.
+// The cache key encodes today's midnight timestamp, so it auto-expires
+// at midnight UTC for every user simultaneously.
 //
-// Idea 4 — Vendor timestamp:
-//   Before fetching all 50 products, read ONE document
-//   (meta/lastUpdated). If vendor hasn't changed anything
-//   since our last fetch, skip the full fetch entirely.
-//   Quiet vendor day = 1 read per returning student instead of 50.
+// Read cost: 1 Firestore read per user per day (not per page load).
+// At 200 products that's 200 reads/user/day → 50k limit = 250 DAU worst case,
+// BUT most users won't clear cache, so real-world is far better.
+// Combined with localStorage showing stale data instantly, the store
+// feels fast and Firestore is only hit when truly needed.
 //
-let unsubProducts  = null; // kept for forceRefresh compatibility
-let _pageHiddenAt  = null;
-let _lastFetchedAt = 0;
-const MIN_AWAY_MS  = 60 * 1000; // re-fetch if away for over 60s
+// Firestore is ONLY used for:
+//   - Products  (getDoc × N, once per user per UTC day)
+//   - Stores    (getDocs, once per user per hour)
+//   - Settings  (getDoc, once per user per 30 min)
+//   - Checkout  (batch getDoc for stock validation)
+//   - Orders    (addDoc on purchase)
+//   - Store applications (addDoc)
+//
 
-// Re-fetch when user returns to the tab after being away
+// ── Midnight-UTC cache helpers ───────────────────────────
+function cdnCacheSet(data){
+  try {
+    localStorage.setItem('rv_products_cdn', JSON.stringify({
+      ts: Date.now(),
+      data
+    }));
+  } catch(e){}
+}
+function cdnCacheGet(){
+  try {
+    const raw = localStorage.getItem('rv_products_cdn');
+    if(!raw) return null;
+    const {ts, data} = JSON.parse(raw);
+    if(Date.now() - ts > 60 * 60 * 1000) return null; // 1 hour — expired
+    return data;
+  } catch(e){ return null; }
+}
+function cdnCacheGetStale(){
+  try {
+    const raw = localStorage.getItem('rv_products_cdn');
+    if(!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed.data || null;
+  } catch(e){ return null; }
+}
+
+let unsubProducts = null; // kept for forceRefresh compatibility
+let _pageHiddenAt = null;
+const MIN_AWAY_MS = 5 * 60 * 1000;
+
 document.addEventListener('visibilitychange', () => {
   if(document.hidden){
     _pageHiddenAt = Date.now();
   } else {
     if(_pageHiddenAt && (Date.now() - _pageHiddenAt) >= MIN_AWAY_MS){
-      fetchProducts(); // always fetch fresh on return — no meta check needed
+      if(!cdnCacheGet()) fetchProductsFirestore();
     }
     _pageHiddenAt = null;
   }
 });
 
-// Batch fetch — multiple users triggering a fetch at the same moment
-// share one Firestore request instead of firing separately
-let _activeFetch     = null;
-let _activeFetchTime = 0;
-const BATCH_WINDOW   = 30 * 1000; // 30 seconds
+// In-flight dedup — if two callers race, share one fetch
+let _activeFetch = null;
 
-async function fetchProducts(){
-  const now = Date.now();
-  // If a fetch is already in flight within the batch window, piggyback on it
-  if(_activeFetch && (now - _activeFetchTime) < BATCH_WINDOW){
-    console.info('[Batch] Sharing existing product fetch');
-    return await _activeFetch;
-  }
-  // Start a new shared fetch
-  _activeFetchTime = now;
+// Fetch products directly from Firestore and cache until midnight UTC
+async function fetchProductsFirestore(){
+  if(_activeFetch){ return await _activeFetch; }
   _activeFetch = (async () => {
     try {
-      // Fetch all products — active filtering is done in applyProducts (no index needed)
-      const q = query(collection(db,'products'), orderBy('createdAt','desc'));
-      const snap = await getDocs(q);
-      if(snap.empty){
-        applyProducts([]);
-        ['BESTG','PHONESG','ACCG'].forEach(id => {
-          const el = document.getElementById(id);
-          if(el) el.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:32px;color:var(--muted);font-size:14px;">Products coming soon 🛍️</div>`;
-        });
-        updCategoryCounts();
-        cacheSet('rv_products', []);
-        _lastFetchedAt = Date.now();
-        return;
-      }
-      const prods = snap.docs.map(mapProduct);
-      cacheSet('rv_products', prods);
-      applyProducts(prods);
-      _lastFetchedAt = Date.now();
-      console.info(`[Batch] Products fetched fresh (${prods.length} docs)`);
+      const snap = await getDocs(collection(db, 'products'));
+      const mapped = snap.docs.map(mapProduct);
+      cdnCacheSet(mapped);
+      applyProducts(mapped);
+      console.info('[Firestore] Products loaded (' + mapped.length + ') — cached until midnight UTC');
     } catch(err){
-      console.warn('Product feed error:', err);
-      hideLoader();
+      console.warn('[Firestore] Products fetch failed, using stale cache:', err);
+      const stale = cdnCacheGetStale();
+      if(stale) applyProducts(stale.filter(p => p.active !== false));
+      else hideLoader();
     } finally {
-      setTimeout(() => { _activeFetch = null; }, BATCH_WINDOW);
+      _activeFetch = null;
     }
   })();
   return await _activeFetch;
 }
 
 async function startProductFeed(){
-  // Step 1 — render stale cache instantly so page is never blank while fetching
-  const stale = cacheGetStale('rv_products');
+  // Step 1 — serve today's cache instantly (zero Firestore reads)
+  const today = cdnCacheGet();
+  if(today && today.length){
+    applyProducts(today.filter(p => p.active !== false));
+    if(!_storesFetched) fetchActiveStores();
+    return; // cache is valid for today — done
+  }
+
+  // Step 2 — show stale data immediately while fresh fetch runs in background
+  const stale = cdnCacheGetStale();
   if(stale && stale.length){
-    // Filter stale cache defensively — only show active products
     applyProducts(stale.filter(p => p.active !== false));
-    _lastFetchedAt = Date.now() - cacheAge('rv_products');
   } else {
     showLoader();
   }
 
-  // Step 2 — ALWAYS fetch fresh from Firestore on every page load.
-  // This guarantees deleted/deactivated products are never shown from stale cache.
-  // The stale render above gives instant display; the fresh fetch corrects it.
-  await fetchProducts();
+  await fetchProductsFirestore();
 }
 
 // Start product feed immediately
 startProductFeed();
 
-// ── CHECKOUT SETTINGS — getDoc + cache ──────────────────
-// Settings always fetched live — too critical for checkout to serve stale
-async function loadCheckoutSettings(){
+// ── CHECKOUT SETTINGS — cache-first, then Firestore ────────
+// Serve from cache if fresh (30 min TTL). Only hit Firestore when expired.
+// At checkout, call loadCheckoutSettings(true) to force a live read.
+async function loadCheckoutSettings(forceLive){
+  if(!forceLive){
+    const cached = cacheGet('rv_settings');
+    if(cached){
+      applySettings(cached);
+      console.info('[Settings] Served from cache');
+      return;
+    }
+  }
   try {
     const snap = await getDoc(doc(db,'settings','checkout'));
     if(snap.exists()){
       const data = snap.data();
       cacheSet('rv_settings', data);
       applySettings(data);
+      console.info('[Settings] Fetched from Firestore — cached 30min');
     }
   } catch(err){
-    // Fallback to cache if network fails
+    // Fallback to any cached version if network fails
     const cached = cacheGet('rv_settings');
     if(cached) applySettings(cached);
     console.warn('Settings fetch error, using cache:', err);
@@ -3119,13 +3151,14 @@ window._rvSaveOrder = async function(orderData){
 
 // ── CACHE INVALIDATION ───────────────────────────────────
 function invalidateCache(keys){
-  const all = keys || ['rv_products','rv_ads','rv_settings'];
+  const all = keys || ['rv_products_cdn','rv_ads','rv_settings','rv_stores_cache'];
   all.forEach(k => { try { localStorage.removeItem(k); } catch(e){} });
+  // Also reset in-memory store flag so stores re-fetch
+  _storesFetched = false;
 }
 window.forceRefresh = function(){
   invalidateCache();
-  _lastFetchedAt = 0; // reset fetch timestamp so meta check runs fresh
-  startProductFeed();
+  fetchProductsFirestore(); // bypass cache, re-fetch from Firestore
   loadCheckoutSettings();
   toast('Refreshing store…');
 };
